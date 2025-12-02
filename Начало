@@ -1,0 +1,123 @@
+import com.badlogic.gdx.ApplicationAdapter;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.TimeUtils;
+
+public class CubeJumperGame extends ApplicationAdapter {
+    private OrthographicCamera camera;
+    private SpriteBatch batch;
+    
+    // Объект игрока (куб)
+    private Rectangle cube;
+    private float velocityY = 0;
+    private final float GRAVITY = -800f; // Гравитация в пикселях/секунду^2
+    private final float JUMP_FORCE = 500f; // Сила прыжка
+    private final float GROUND_Y = 50f;
+
+    // Шипы
+    private Array<Rectangle> spikes;
+    private long lastSpikeSpawnTime;
+    private final float SPIKE_SPEED = 200f; // Скорость шипов в пикселях/секунду
+
+    @Override
+    public void create() {
+        camera = new OrthographicCamera();
+        camera.setToOrtho(false, 800, 480);
+        batch = new SpriteBatch();
+
+        // Инициализация куба
+        cube = new Rectangle();
+        cube.x = 50;
+        cube.y = GROUND_Y;
+        cube.width = 32;
+        cube.height = 32;
+
+        spikes = new Array<Rectangle>();
+        spawnSpike();
+    }
+
+    // Метод создания шипов
+    private void spawnSpike() {
+        Rectangle spike = new Rectangle();
+        spike.x = 800; // Появляется справа за экраном
+        spike.y = GROUND_Y;
+        spike.width = 32;
+        spike.height = 32;
+        spikes.add(spike);
+        lastSpikeSpawnTime = TimeUtils.nanoTime();
+    }
+
+    @Override
+    public void render() {
+        // Очистка экрана
+        Gdx.gl.glClearColor(0, 0.7f, 1, 1);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        camera.update();
+        batch.setProjectionMatrix(camera.combined);
+
+        // Расчет времени между кадрами (delta time)
+        float dt = Gdx.graphics.getDeltaTime();
+
+        // --- ЛОГИКА ИГРЫ (UPDATE) ---
+
+        // 1. Прыжок при касании/клике
+        if (Gdx.input.justTouched() || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
+            if (cube.y == GROUND_Y) { // Прыжок только с земли
+                velocityY = JUMP_FORCE;
+            }
+        }
+
+        // 2. Применение гравитации и движения к кубу
+        velocityY += GRAVITY * dt;
+        cube.y += velocityY * dt;
+
+        // Ограничение куба землей
+        if (cube.y < GROUND_Y) {
+            cube.y = GROUND_Y;
+            velocityY = 0;
+        }
+
+        // 3. Появление шипов раз в 3 секунды
+        if (TimeUtils.nanoTime() - lastSpikeSpawnTime > 3000000000L) { // 3 миллиарда наносекунд
+            spawnSpike();
+        }
+
+        // 4. Движение шипов и проверка столкновений
+        for (int i = 0; i < spikes.size; i++) {
+            Rectangle spike = spikes.get(i);
+            spike.x -= SPIKE_SPEED * dt;
+
+            // Проверка столкновения куба с шипом
+            if (cube.overlaps(spike)) {
+                // *** GAME OVER ***
+                Gdx.app.log("Game", "Game Over! Куб коснулся шипа.");
+                // Здесь должна быть логика перезапуска игры или отображения экрана проигрыша
+                dispose(); // Временное завершение приложения
+            }
+
+            // Удаление шипов, ушедших за левый край
+            if (spike.x + spike.width < 0) {
+                spikes.removeIndex(i);
+                i--;
+            }
+        }
+
+        // --- Отрисовка (RENDER) ---
+        batch.begin();
+        // В реальной игре здесь использовались бы текстуры, а не просто "квадраты"
+        // drawingUtil.drawCube(batch, cube); 
+        // drawingUtil.drawSpikes(batch, spikes);
+        batch.end();
+    }
+    
+    @Override
+    public void dispose() {
+        batch.dispose();
+        // Освобождение ресурсов текстур и т.д.
+    }
+}
